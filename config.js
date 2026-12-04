@@ -72,3 +72,33 @@ export const PRESETS = {
     long: "La sintesi vocale ha fatto grandi progressi negli ultimi anni. Oggi una piccola rete neurale può funzionare interamente nel tuo browser e trasformare il testo in voce naturale senza inviare nemmeno una parola a un server. Questo significa più privacy, minore latenza e la libertà di lavorare offline. Naturalmente le prestazioni dipendono dal dispositivo che hai in mano, ed è esattamente ciò che questa pagina serve a misurare.",
   },
 };
+
+/**
+ * Measured-best sampling defaults per language/voice, keyed "<lang>/<voice id>" (voice ids as in the
+ * voice dropdown: "bundle:<name>" or "classic:<name>"). Missing entries fall back to the model's own
+ * defaults.
+ *
+ * Basis: a sweep of 540 takes (every language and voice x temperature 0.3/0.5/0.7/0.9 x decode steps 1/2
+ * x 4 seeds x short+medium preset), scored with quality.js ("did the model signal end-of-speech and
+ * produce enough audio"). Findings: 1 decode step is never worse than 2; temperature 0.7 is the best
+ * or tied-best for every non-English voice; English completes 8/8 at any temperature, so it keeps the
+ * model's steadier 0.3. Temperature 0 never finishes. Residual failures (~1 in 8 takes) remain for
+ * de/juergen, es/javert, es/lola and classic:javert: the Take quality indicator flags them.
+ */
+const T07 = { temperature: 0.7, decodeSteps: 1 };
+export const VOICE_DEFAULTS = {
+  "en/bundle:alba": { temperature: 0.3, decodeSteps: 1 },
+  "en/bundle:anna": { temperature: 0.3, decodeSteps: 1 },
+  "en/bundle:michael": { temperature: 0.3, decodeSteps: 1 },
+  ...Object.fromEntries(CLASSIC_VOICES.map((v) => [`en/classic:${v}`, T07])), // only 0.7 was measured
+  "fr/bundle:estelle": T07,
+  "fr/bundle:javert": T07,
+  "de/bundle:alba": T07,
+  "de/bundle:juergen": T07,
+  "es/bundle:javert": T07,
+  "es/bundle:lola": T07,
+  "pt/bundle:alba": T07,
+  "pt/bundle:rafael": T07,
+  "it/bundle:alba": T07,
+  "it/bundle:giovanni": T07,
+};

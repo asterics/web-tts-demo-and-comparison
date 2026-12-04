@@ -28,6 +28,13 @@ Hosting limits per file: GitHub Pages 100 MB, Cloudflare Pages 25 MB, so use obj
 ## Parameters
 Temperature, decode steps and seed are exposed. Pocket TTS has no speaking-rate control.
 
+Defaults are set per language and voice (`VOICE_DEFAULTS` in `config.js`) from a 540-take sweep scored by
+`quality.js`: 1 decode step everywhere (2 is never better), temperature 0.7 for all non-English voices,
+0.3 for English. Temperature 0 never finishes a sentence. For repeatable output keep the default
+temperature and set a fixed **seed**. The **Take quality** tile flags takes where the model did not signal
+the end of speech (about 1 in 8 takes for de/juergen, es/javert, es/lola). It is a heuristic and cannot
+hear wrong words; the sweep was scored automatically, not by listening.
+
 ## GitHub Pages
 Deployed from `main` (root). Pages cannot send COOP/COEP headers, so WASM runs single-threaded there, and the
 model files (> 100 MB, not in the repo) are downloaded from Hugging Face on first use and cached in the browser.

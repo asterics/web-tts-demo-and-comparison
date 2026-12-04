@@ -62,7 +62,8 @@
       <div class="params">
         <label>Temperature <output id="tempOut">0.30</output>
           <input id="temp" type="range" min="0" max="1" step="0.05" value="0.3">
-          <span class="hint">Sampling noise. Lower = steadier and more monotone, higher = livelier but riskier.</span>
+          <span class="hint">Sampling noise. Lower = steadier, higher = livelier. Defaults are tuned per voice.</span>
+          <span class="hint warn" id="tempWarn"></span>
         </label>
         <label>Decode steps <output id="stepsOut">1</output>
           <input id="steps" type="range" min="1" max="4" step="1" value="1">
@@ -122,6 +123,11 @@
         <span class="k">Memory</span>
         <span class="v" id="mMem">—</span>
         <span class="sub" id="mMemSub">&nbsp;</span>
+      </div>
+      <div class="tile wide">
+        <span class="k">Take quality</span>
+        <span class="v" id="mQuality">—</span>
+        <span class="sub" id="mQualitySub">Checks that the model finished the text (heuristic, cannot hear wrong words).</span>
       </div>
       <div class="tile wide">
         <span class="k">Last run</span>

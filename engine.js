@@ -372,6 +372,7 @@ export class PocketEngine {
           chunk: chunkIndex,
           frame,
           prefillMs: frame === 0 ? prefillMs : 0,
+          eosLogit,
         };
       }
     }

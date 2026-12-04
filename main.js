@@ -3,7 +3,7 @@
  * download, inference) happens in tts.worker.js, started lazily after first paint.
  */
 
-import { CLASSIC_VOICES, LANGUAGES, PRESETS } from "./config.js";
+import { CLASSIC_VOICES, LANGUAGES, PRESETS, VOICE_DEFAULTS } from "./config.js";
 import { AdaptiveBuffer, FRAME_SECONDS } from "./jitter.js";
 import { StreamPlayer } from "./audio-player.js";
 
@@ -14,7 +14,7 @@ const el = Object.fromEntries(
     "modelStatus", "progress", "benchLine", "runStatus",
     "chipBackend", "chipDevice", "chipIso",
     "mTtfa", "mTtfaSplit", "mSpeed", "mRtf", "mRuntime", "mRuntimeSub", "bufBar", "mBuf", "mUnder",
-    "policy", "temp", "tempOut", "steps", "stepsOut", "seed", "resetParams", "mBinit", "mBinitSub", "mMem", "mMemSub", "mLast",
+    "policy", "temp", "tempOut", "tempWarn", "mQuality", "mQualitySub", "steps", "stepsOut", "seed", "resetParams", "mBinit", "mBinitSub", "mMem", "mMemSub", "mLast",
   ].map((id) => [id, $(id)]),
 );
 
@@ -204,7 +204,8 @@ function onReady(m) {
   const parts = [fmtBench("wasm", "WASM"), fmtBench("webgpu", "WebGPU")].filter(Boolean);
   el.benchLine.textContent = `Warm-up benchmark (3 frames, budget 80 ms): ${parts.join(" · ")} → using ${m.backend}.`;
   renderDevice();
-  applyDefaults(m.defaults);
+  state.modelDefaults = m.defaults;
+  applyDefaults();
   updateLoadButton();
   updateButtons();
   state.worker.postMessage({ type: "prepare-voice", voice: el.voice.value });
@@ -215,12 +216,16 @@ function onReady(m) {
   } else setStatus("Ready. Tap Speak.");
 }
 
-/** Slider defaults follow the loaded model (they differ per language). */
-function applyDefaults(d, force = false) {
-  if (!d) return;
+/** Model defaults (per language) overridden by the measured-best values for the selected voice. */
+function currentDefaults() {
+  const base = state.modelDefaults ?? { temperature: 0.3, decodeSteps: 1, maxDecodeSteps: 4 };
+  return { ...base, ...VOICE_DEFAULTS[`${el.lang.value}/${el.voice.value}`] };
+}
+
+/** Sliders follow the defaults of the selected language and voice until the user touches them. */
+function applyDefaults(force = false) {
+  const d = currentDefaults();
   el.steps.max = d.maxDecodeSteps;
-  el.temp.dataset.def = d.temperature;
-  el.steps.dataset.def = d.decodeSteps;
   if (force || !state.paramsTouched) {
     el.temp.value = d.temperature;
     el.steps.value = d.decodeSteps;
@@ -229,8 +234,24 @@ function applyDefaults(d, force = false) {
 }
 
 function syncParamLabels() {
-  el.tempOut.textContent = Number(el.temp.value).toFixed(2);
+  const t = Number(el.temp.value);
+  el.tempOut.textContent = t.toFixed(2);
   el.stepsOut.textContent = el.steps.value;
+  el.tempWarn.textContent = t < 0.2 ? "Below ~0.2 these models often never finish the sentence (see Take quality)." : "";
+}
+
+function showQuality(run, quality) {
+  if (!quality || run.stopped) return;
+  run.quality = quality;
+  if (quality.ok) {
+    el.mQuality.textContent = "✔ complete";
+    el.mQuality.className = "v good";
+    el.mQualitySub.textContent = "End-of-speech detected and enough audio for the text.";
+  } else {
+    el.mQuality.textContent = "⚠ incomplete";
+    el.mQuality.className = "v bad";
+    el.mQualitySub.textContent = `${quality.problems.join("; ")}. Try another seed or the default temperature.`;
+  }
 }
 
 function renderDevice() {
@@ -334,6 +355,9 @@ function resetHud() {
   el.mBinitSub.textContent = "target before start";
   el.mUnder.textContent = "0";
   el.mUnder.className = "";
+  el.mQuality.textContent = "…";
+  el.mQuality.className = "v";
+  el.mQualitySub.textContent = "Checking when the take finishes…";
   setBar(0, 0, 1);
   el.mBuf.firstChild.textContent = "queued 0.00 s · played 0.00 s · underruns ";
 }
@@ -392,6 +416,7 @@ function onGenerationDone(m) {
   run.genDone = true;
   run.audioSeconds = m.audioSeconds;
   run.genTotalMs = m.totalMs;
+  showQuality(run, m.quality);
   if (run.ab && run.frames) maybeStart(run, true);
   if (run.audioReady) player.end();
   if (!run.frames) finishRun("No audio was produced.");
@@ -452,6 +477,7 @@ function finishRun(message) {
     ttfaMs: run.ttfaMs ? Math.round(run.ttfaMs) : null,
     inferenceLatencyMs: run.inferenceMs ? Math.round(run.inferenceMs) : null,
     bufferHoldMs: run.holdMs != null ? Math.round(run.holdMs) : null,
+    takeQuality: run.quality ? { ok: run.quality.ok, problems: run.quality.problems } : null,
     initialBufferTargetS: run.ab?.targetSeconds ?? null,
     underruns: run.underruns,
     stopped: run.stopped,
@@ -530,7 +556,7 @@ function init() {
   el.resetParams.addEventListener("click", () => {
     state.paramsTouched = false;
     el.seed.value = "";
-    applyDefaults({ temperature: Number(el.temp.dataset.def ?? 0.3), decodeSteps: Number(el.steps.dataset.def ?? 1), maxDecodeSteps: Number(el.steps.max) }, true);
+    applyDefaults(true);
   });
   el.loadBtn.addEventListener("click", loadModel);
   el.clearBtn.addEventListener("click", () => {
@@ -561,6 +587,7 @@ function init() {
   el.lang.addEventListener("change", () => {
     const old = state.presetKind;
     fillVoices();
+    state.paramsTouched = false; // defaults differ per language
     const wasPreset = Object.values(PRESETS).some((p) => Object.values(p).includes(el.text.value));
     if (wasPreset) setPreset(old);
     state.ready = false;
@@ -572,6 +599,7 @@ function init() {
     }
   });
   el.voice.addEventListener("change", () => {
+    applyDefaults();
     if (state.ready) state.worker.postMessage({ type: "prepare-voice", voice: el.voice.value });
   });
   el.backend.addEventListener("change", () => {

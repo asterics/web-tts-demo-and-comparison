@@ -15,6 +15,7 @@ import {
   ORT_WEBGPU_MODULE,
 } from "./config.js";
 import { PocketEngine, readSafetensors } from "./engine.js";
+import { TakeMonitor } from "./quality.js";
 
 const post = (msg, transfer) => self.postMessage(msg, transfer ?? []);
 
@@ -324,6 +325,7 @@ async function speak({ id, text, voice, temperature, decodeSteps, seed }) {
   const plan = engine.plan(text);
   post({ type: "plan", id, estSeconds: plan.estSeconds, chunks: plan.chunks.length, tokens: plan.tokenCount, voiceMs: performance.now() - received });
 
+  const monitor = new TakeMonitor(plan.chunks.map((c) => c.tokens.length), engine.config.eos_threshold);
   let last = performance.now();
   let frames = 0;
   let audioSeconds = 0;
@@ -332,6 +334,7 @@ async function speak({ id, text, voice, temperature, decodeSteps, seed }) {
     const now = performance.now();
     const computeMs = Math.max(0.1, now - last - f.prefillMs);
     last = now;
+    monitor.addFrame(f);
     frames++;
     audioSeconds += f.pcm.length / engine.sampleRate;
     computeTotal += computeMs;
@@ -346,7 +349,7 @@ async function speak({ id, text, voice, temperature, decodeSteps, seed }) {
     if (cancelled.has(id)) break;
   }
   cancelled.delete(id);
-  post({ type: "done", id, frames, audioSeconds, computeMs: computeTotal, totalMs: performance.now() - received });
+  post({ type: "done", id, quality: monitor.summary(), frames, audioSeconds, computeMs: computeTotal, totalMs: performance.now() - received });
 }
 
 /* ─────────────────────────────────── plumbing ─────────────────────────────────── */
