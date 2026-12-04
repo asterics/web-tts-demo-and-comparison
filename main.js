@@ -58,7 +58,7 @@ function fillLanguages() {
   for (const [code, l] of Object.entries(LANGUAGES)) el.lang.add(new Option(`${l.label} · ${l.sizeMB} MB`, code));
 }
 
-function fillVoices() {
+function fillVoices(resetVoice = true) {
   const lang = LANGUAGES[el.lang.value];
   const previous = el.voice.value;
   el.voice.innerHTML = "";
@@ -74,7 +74,9 @@ function fillVoices() {
     g2.append(new Option(`${name.replaceAll("_", " ")} (${info.credit}${nc})`, `voice:${name}`));
   }
   el.voice.append(g2);
-  if ([...el.voice.options].some((o) => o.value === previous)) el.voice.value = previous;
+  const preferred = `bundle:${lang.defaultVoice}`;
+  if (resetVoice && [...el.voice.options].some((o) => o.value === preferred)) el.voice.value = preferred;
+  else if ([...el.voice.options].some((o) => o.value === previous)) el.voice.value = previous;
 }
 
 function setPreset(kind) {
@@ -227,7 +229,7 @@ function onReady(m) {
 /** Model defaults (per language) overridden by the measured-best values for the selected voice. */
 function currentDefaults() {
   const base = state.modelDefaults ?? { temperature: 0.3, decodeSteps: 1, maxDecodeSteps: 4 };
-  return { ...base, ...VOICE_DEFAULTS[`${el.lang.value}/${el.voice.value}`] };
+  return { ...base, seed: LANGUAGES[el.lang.value].defaultSeed, ...VOICE_DEFAULTS[`${el.lang.value}/${el.voice.value}`] };
 }
 
 /** Sliders follow the defaults of the selected language and voice until the user touches them. */
@@ -238,6 +240,7 @@ function applyDefaults(force = false) {
     el.temp.value = d.temperature;
     el.steps.value = d.decodeSteps;
   }
+  if (force || !state.seedTouched) el.seed.value = d.seed;
   syncParamLabels();
 }
 
@@ -537,6 +540,7 @@ async function updateMemory() {
 function init() {
   fillLanguages();
   fillVoices();
+  applyDefaults();
   setPreset("short");
   renderDevice();
   updateLoadButton();
@@ -556,6 +560,7 @@ function init() {
   el.speakBtn.addEventListener("pointerdown", () => player.unlock());
   el.speakBtn.addEventListener("click", speak);
   el.stopBtn.addEventListener("click", stop);
+  el.seed.addEventListener("input", () => (state.seedTouched = true));
   for (const input of [el.temp, el.steps]) {
     input.addEventListener("input", () => {
       state.paramsTouched = true;
@@ -564,7 +569,7 @@ function init() {
   }
   el.resetParams.addEventListener("click", () => {
     state.paramsTouched = false;
-    el.seed.value = "";
+    state.seedTouched = false;
     applyDefaults(true);
   });
   el.loadBtn.addEventListener("click", loadModel);
@@ -597,6 +602,8 @@ function init() {
     const old = state.presetKind;
     fillVoices();
     state.paramsTouched = false; // defaults differ per language
+    state.seedTouched = false;
+    applyDefaults();
     const wasPreset = Object.values(PRESETS).some((p) => Object.values(p).includes(el.text.value));
     if (wasPreset) setPreset(old);
     state.ready = false;

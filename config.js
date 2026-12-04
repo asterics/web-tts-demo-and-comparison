@@ -20,13 +20,14 @@ export const MODEL_REPO = "https://huggingface.co/thewh1teagle/pocket-tts-onnx/r
 
 export const CACHE_NAME = "pocket-tts-demo-v1";
 
+/** defaultVoice / defaultSeed: the starting voice and (fixed, reproducible) seed per language. Clear the seed field for a random take. */
 export const LANGUAGES = {
-  en: { label: "English", dir: "en", sizeMB: 177, voices: ["alba", "anna", "michael"] },
-  fr: { label: "Français (French)", dir: "fr", sizeMB: 402, voices: ["estelle", "javert"] },
-  de: { label: "Deutsch (German)", dir: "de", sizeMB: 174, voices: ["alba", "juergen"] },
-  es: { label: "Español (Spanish)", dir: "es", sizeMB: 174, voices: ["javert", "lola"] },
-  pt: { label: "Português (Portuguese)", dir: "pt", sizeMB: 174, voices: ["alba", "rafael"] },
-  it: { label: "Italiano (Italian)", dir: "it", sizeMB: 174, voices: ["alba", "giovanni"] },
+  en: { label: "English", dir: "en", sizeMB: 177, voices: ["alba", "anna", "michael"], defaultVoice: "alba", defaultSeed: 0 },
+  fr: { label: "Français (French)", dir: "fr", sizeMB: 402, voices: ["estelle", "javert"], defaultVoice: "javert", defaultSeed: 0 },
+  de: { label: "Deutsch (German)", dir: "de", sizeMB: 174, voices: ["alba", "juergen"], defaultVoice: "alba", defaultSeed: 0 },
+  es: { label: "Español (Spanish)", dir: "es", sizeMB: 174, voices: ["javert", "lola"], defaultVoice: "lola", defaultSeed: 0 },
+  pt: { label: "Português (Portuguese)", dir: "pt", sizeMB: 174, voices: ["alba", "rafael"], defaultVoice: "alba", defaultSeed: 1 },
+  it: { label: "Italiano (Italian)", dir: "it", sizeMB: 174, voices: ["alba", "giovanni"], defaultVoice: "alba", defaultSeed: 0 },
 };
 
 /**

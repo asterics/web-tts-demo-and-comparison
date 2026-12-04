@@ -33,6 +33,9 @@ Hosting limits per file: GitHub Pages 100 MB, Cloudflare Pages 25 MB, so use obj
 (change `MODEL_REPO` or the `./models` base).
 
 ## Parameters
+Starting voice and seed per language (`LANGUAGES` in `config.js`): English alba/0, French javert/0, German alba/0, Spanish lola/0,
+Portuguese alba/1, Italian alba/0. The seed is pre-filled (reproducible takes); clear the field for a random take.
+
 Temperature, decode steps and seed are exposed. Pocket TTS has no speaking-rate control.
 
 Defaults are set per language and voice (`VOICE_DEFAULTS` in `config.js`) from a 540-take sweep scored by
