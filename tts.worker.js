@@ -79,6 +79,8 @@ async function fetchCached(url, onProgress, sources = [url]) {
     return buf;
   }
   const res = await fetchFirst(sources);
+  // Content-Length is only a hint: hosts that gzip (GitHub Pages does, even for .json/.f16) report the
+  // *compressed* size while the stream delivers the decompressed bytes. Start from the hint, grow if needed.
   const total = Number(res.headers.get("content-length") || 0);
   let bytes;
   if (res.body && total > 0) {
@@ -89,11 +91,16 @@ async function fetchCached(url, onProgress, sources = [url]) {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      if (loaded + value.byteLength > bytes.length) {
+        const grown = new Uint8Array(Math.max(Math.ceil(bytes.length * 1.5), loaded + value.byteLength));
+        grown.set(bytes.subarray(0, loaded));
+        bytes = grown;
+      }
       bytes.set(value, loaded);
       loaded += value.byteLength;
-      onProgress?.({ loaded, total, cached: false });
+      onProgress?.({ loaded, total: Math.max(total, loaded), cached: false });
     }
-    if (loaded !== total) bytes = bytes.subarray(0, loaded);
+    if (loaded !== bytes.length) bytes = bytes.subarray(0, loaded);
   } else {
     bytes = new Uint8Array(await res.arrayBuffer());
     onProgress?.({ loaded: bytes.byteLength, total: bytes.byteLength, cached: false });
@@ -289,7 +296,7 @@ async function ensureVoice(voice) {
   if (voice.startsWith("voice:")) {
     if (!engine.hasVoice(voice)) {
       const name = voice.slice("voice:".length);
-      post({ type: "status", text: `Loading voice “${name}”…` });
+      post({ type: "status", scope: "voice", text: `Loading voice “${name}”…` });
       const url = new URL(`${localBase}/voices/${current.lang}/${name}.f16`, self.location.href).href;
       const buf = await fetchCached(url); // cached in the Cache API like the models
       engine.registerVoice(voice, float16ToFloat32(new Uint8Array(buf)));

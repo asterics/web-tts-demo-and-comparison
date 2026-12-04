@@ -4,6 +4,7 @@
  *
  *   node serve.mjs            # plain headers (like GitHub Pages: single-threaded WASM)
  *   node serve.mjs --isolated # COOP/COEP headers (multi-threaded WASM)
+ *   node serve.mjs --gzip       # gzip every response like GitHub Pages does (Content-Length = compressed size)
  *   PORT=8080 node serve.mjs
  *
  * Models: files under ./models/<lang>/{model.onnx,assets.json} are served like any static file and tried before
@@ -15,11 +16,13 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const isolated = process.argv.includes("--isolated");
+const gzip = process.argv.includes("--gzip");
 const modelsDir = process.env.MODELS_DIR;
 const port = Number(process.env.PORT) || 8000;
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml" };
@@ -43,7 +46,13 @@ createServer(async (req, res) => {
       createReadStream(file).pipe(res);
       return;
     }
-    res.writeHead(200, headers).end(await readFile(file));
+    let body = await readFile(file);
+    if (gzip && /gzip/.test(req.headers["accept-encoding"] ?? "") && body.length < 50e6) {
+      body = gzipSync(body);
+      headers["content-encoding"] = "gzip";
+      headers["content-length"] = body.length; // like GitHub Pages: the compressed size
+    }
+    res.writeHead(200, headers).end(body);
   } catch {
     res.writeHead(404, { "content-type": "text/plain" }).end("not found");
   }

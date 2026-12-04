@@ -154,6 +154,11 @@ function onWorkerMessage(m) {
       el.progress.hidden = false;
       break;
     case "status":
+      if (m.scope === "voice") {
+        // Voice loading is part of a run, not of model loading: keep the model line untouched.
+        if (!state.run || state.run.finished) setStatus(m.text);
+        break;
+      }
       el.modelStatus.textContent = m.text;
       if (m.text.startsWith("Initialising") || m.text.startsWith("Benchmarking")) el.progress.removeAttribute("value");
       break;
@@ -161,6 +166,7 @@ function onWorkerMessage(m) {
       onReady(m);
       break;
     case "voice-ready":
+      if (!state.run || state.run.finished) setStatus("Ready. Tap Speak.");
       break;
     case "plan":
       onPlan(m);
@@ -280,8 +286,9 @@ function onError(m) {
   } else if (m.phase === "prepare-voice") {
     setStatus(`Voice error: ${m.message}`);
   } else {
-    setStatus(`Error: ${m.message}`);
-    if (state.run) finishRun();
+    // finishRun(message) shows the message instead of "Done", so the error stays visible.
+    if (state.run && !state.run.finished) finishRun(`Error: ${m.message}`);
+    else setStatus(`Error: ${m.message}`);
   }
   updateButtons();
 }
