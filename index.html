@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f1419">
+<meta name="description" content="Pocket TTS (100M) running 100% client-side in your browser: cross-device performance test.">
+<title>Pocket TTS · on-device speed test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<link rel="modulepreload" href="main.js">
+</head>
+<body>
+<header class="top">
+  <h1>Pocket TTS <small>100M · runs in your browser</small></h1>
+  <div id="telemetryBar" class="telebar" role="status" aria-live="polite">
+    <span class="chip" id="chipBackend">Backend: —</span>
+    <span class="chip" id="chipDevice">Device: detecting…</span>
+    <span class="chip" id="chipIso" title="SharedArrayBuffer / WASM threads need COOP+COEP headers">Isolation: —</span>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="hSetup">
+    <h2 id="hSetup">Setup</h2>
+    <div class="grid3">
+      <label>Language
+        <select id="lang"></select>
+      </label>
+      <label>Voice
+        <select id="voice"></select>
+      </label>
+      <label>Backend
+        <select id="backend">
+          <option value="auto">Auto (benchmark)</option>
+          <option value="wasm">WASM SIMD (CPU)</option>
+          <option value="webgpu">WebGPU</option>
+        </select>
+      </label>
+    </div>
+    <div class="model">
+      <div class="row">
+        <span id="modelStatus">Model not loaded.</span>
+        <button id="loadBtn" type="button" class="secondary">Download model</button>
+      </div>
+      <progress id="progress" max="1" value="0" hidden></progress>
+      <p class="hint" id="benchLine"></p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="hText">
+    <h2 id="hText">Text</h2>
+    <textarea id="text" rows="5" spellcheck="false" aria-label="Text to speak"></textarea>
+    <div class="row presets" role="group" aria-label="Preset sentences">
+      <button type="button" class="chipbtn" data-preset="short">Short</button>
+      <button type="button" class="chipbtn" data-preset="medium">Medium</button>
+      <button type="button" class="chipbtn" data-preset="long">Long paragraph</button>
+    </div>
+    <details class="adv">
+      <summary>Generation parameters</summary>
+      <div class="params">
+        <label>Temperature <output id="tempOut">0.30</output>
+          <input id="temp" type="range" min="0" max="1" step="0.05" value="0.3">
+          <span class="hint">Sampling noise. Lower = steadier and more monotone, higher = livelier but riskier.</span>
+        </label>
+        <label>Decode steps <output id="stepsOut">1</output>
+          <input id="steps" type="range" min="1" max="4" step="1" value="1">
+          <span class="hint">Flow-matching steps per frame. More = slightly smoother audio, proportionally slower.</span>
+        </label>
+        <label>Seed
+          <input id="seed" type="number" inputmode="numeric" min="0" step="1" placeholder="random">
+          <span class="hint">Fixed seed = identical take each run (good for comparing devices).</span>
+        </label>
+        <div class="row"><button id="resetParams" type="button" class="chipbtn">Reset to model defaults</button></div>
+        <p class="hint">Speaking rate: Pocket TTS has no rate control, the model sets its own pacing.</p>
+      </div>
+    </details>
+    <div class="row actions">
+      <button id="speakBtn" type="button" class="primary">▶ Speak</button>
+      <button id="stopBtn" type="button" class="secondary" disabled>■ Stop</button>
+    </div>
+    <p class="hint" id="runStatus">Idle.</p>
+  </section>
+
+  <section class="card" aria-labelledby="hHud">
+    <h2 id="hHud">Live telemetry</h2>
+    <div class="hud">
+      <div class="tile wide">
+        <span class="k">Time to first audio</span>
+        <span class="v" id="mTtfa">—</span>
+        <span class="sub" id="mTtfaSplit">inference — + buffer hold —</span>
+      </div>
+      <div class="tile">
+        <span class="k">Live speed</span>
+        <span class="v" id="mSpeed">—</span>
+        <span class="sub" id="mRtf">RTF —</span>
+      </div>
+      <div class="tile">
+        <span class="k">Active runtime</span>
+        <span class="v" id="mRuntime">—</span>
+        <span class="sub" id="mRuntimeSub">&nbsp;</span>
+      </div>
+      <div class="tile wide">
+        <span class="k">Buffer health</span>
+        <div class="bar" id="bufBar" aria-hidden="true"><i class="played"></i><i class="queued"></i></div>
+        <span class="sub" id="mBuf">queued 0.00 s · played 0.00 s · underruns <b id="mUnder">0</b></span>
+      </div>
+      <div class="tile">
+        <span class="k">Adaptive buffer</span>
+        <span class="v" id="mBinit">—</span>
+        <span class="sub" id="mBinitSub">target before start</span>
+      </div>
+      <div class="tile">
+        <span class="k">Memory</span>
+        <span class="v" id="mMem">—</span>
+        <span class="sub" id="mMemSub">&nbsp;</span>
+      </div>
+      <div class="tile wide">
+        <span class="k">Last run</span>
+        <span class="sub" id="mLast">—</span>
+      </div>
+    </div>
+    <div class="row actions">
+      <button id="copyBtn" type="button" class="secondary">Copy report (JSON)</button>
+      <button id="clearBtn" type="button" class="secondary">Clear model cache</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Everything runs locally: no text or audio leaves your device. Model: <a href="https://huggingface.co/kyutai/pocket-tts">Kyutai Pocket TTS</a> (CC&nbsp;BY&nbsp;4.0), ONNX export by <a href="https://huggingface.co/thewh1teagle/pocket-tts-onnx">thewh1teagle</a>, runtime: <a href="https://onnxruntime.ai/">onnxruntime-web</a>.</p>
+</footer>
+<noscript><p style="padding:1rem">This demo needs JavaScript, WebAssembly and Web Audio.</p></noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

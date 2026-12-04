@@ -1,0 +1,4 @@
+# Netlify / Cloudflare Pages: enables multi-threaded WASM (SharedArrayBuffer).
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

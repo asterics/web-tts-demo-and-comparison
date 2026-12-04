@@ -1,0 +1,4 @@
+models/*/
+models/classic/
+node_modules/
+*.log
