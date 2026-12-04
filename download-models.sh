@@ -12,7 +12,4 @@ export -f get; export AUTH_STR="${AUTH[*]}"
     echo "$HF/thewh1teagle/pocket-tts-onnx/resolve/main/$l/assets.json models/$l/assets.json"
     echo "$HF/thewh1teagle/pocket-tts-onnx/resolve/main/$l/model.onnx models/$l/model.onnx"
   done
-  for v in alba azelma cosette eponine fantine javert jean marius; do
-    echo "$HF/kyutai/pocket-tts-without-voice-cloning/resolve/main/embeddings/$v.safetensors models/classic/$v.safetensors"
-  done
 } | xargs -P 3 -L 1 bash -c 'if [ -n "$HF_TOKEN" ]; then curl -fL -C - --retry 5 -H "Authorization: Bearer $HF_TOKEN" -o "$1" "$0" && echo "ok  $1"; else curl -fL -C - --retry 5 -o "$1" "$0" && echo "ok  $1"; fi'

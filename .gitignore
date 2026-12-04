@@ -1,4 +1,8 @@
-models/*/
-models/classic/
+models/en/
+models/fr/
+models/de/
+models/es/
+models/pt/
+models/it/
 node_modules/
 *.log

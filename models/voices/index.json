@@ -1,0 +1,502 @@
+{
+ "voices": {
+  "alba": {
+   "license": "CC BY 4.0",
+   "credit": "Alba MacKenna"
+  },
+  "estelle": {
+   "license": "CC0",
+   "credit": "Kyutai"
+  },
+  "anna": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "azelma": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "bill_boerst": {
+   "license": "CC0",
+   "credit": "voice-zero"
+  },
+  "caro_davy": {
+   "license": "CC0",
+   "credit": "voice-zero"
+  },
+  "charles": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "cosette": {
+   "license": "CC BY-NC 4.0",
+   "credit": "Expresso"
+  },
+  "eponine": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "eve": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "fantine": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "george": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "jane": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "jean": {
+   "license": "CC BY-NC 4.0",
+   "credit": "EARS"
+  },
+  "javert": {
+   "license": "CC0",
+   "credit": "Unmute voice donation"
+  },
+  "marius": {
+   "license": "CC0",
+   "credit": "Unmute voice donation"
+  },
+  "mary": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "michael": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "paul": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  },
+  "peter_yearsley": {
+   "license": "CC0",
+   "credit": "voice-zero"
+  },
+  "stuart_bell": {
+   "license": "CC0",
+   "credit": "voice-zero"
+  },
+  "vera": {
+   "license": "CC BY 4.0",
+   "credit": "VCTK"
+  }
+ },
+ "langs": {
+  "en": {
+   "alba": {
+    "rows": 126
+   },
+   "estelle": {
+    "rows": 168
+   },
+   "anna": {
+    "rows": 159
+   },
+   "azelma": {
+    "rows": 162
+   },
+   "bill_boerst": {
+    "rows": 137
+   },
+   "caro_davy": {
+    "rows": 107
+   },
+   "charles": {
+    "rows": 126
+   },
+   "cosette": {
+    "rows": 126
+   },
+   "eponine": {
+    "rows": 141
+   },
+   "eve": {
+    "rows": 133
+   },
+   "fantine": {
+    "rows": 133
+   },
+   "george": {
+    "rows": 127
+   },
+   "jane": {
+    "rows": 150
+   },
+   "jean": {
+    "rows": 126
+   },
+   "javert": {
+    "rows": 126
+   },
+   "marius": {
+    "rows": 126
+   },
+   "mary": {
+    "rows": 126
+   },
+   "michael": {
+    "rows": 148
+   },
+   "paul": {
+    "rows": 142
+   },
+   "peter_yearsley": {
+    "rows": 76
+   },
+   "stuart_bell": {
+    "rows": 107
+   },
+   "vera": {
+    "rows": 137
+   }
+  },
+  "fr": {
+   "alba": {
+    "rows": 126
+   },
+   "estelle": {
+    "rows": 168
+   },
+   "anna": {
+    "rows": 159
+   },
+   "azelma": {
+    "rows": 162
+   },
+   "bill_boerst": {
+    "rows": 137
+   },
+   "caro_davy": {
+    "rows": 107
+   },
+   "charles": {
+    "rows": 126
+   },
+   "cosette": {
+    "rows": 126
+   },
+   "eponine": {
+    "rows": 141
+   },
+   "eve": {
+    "rows": 133
+   },
+   "fantine": {
+    "rows": 133
+   },
+   "george": {
+    "rows": 127
+   },
+   "jane": {
+    "rows": 150
+   },
+   "jean": {
+    "rows": 126
+   },
+   "javert": {
+    "rows": 126
+   },
+   "marius": {
+    "rows": 126
+   },
+   "mary": {
+    "rows": 126
+   },
+   "michael": {
+    "rows": 148
+   },
+   "paul": {
+    "rows": 142
+   },
+   "peter_yearsley": {
+    "rows": 76
+   },
+   "stuart_bell": {
+    "rows": 107
+   },
+   "vera": {
+    "rows": 137
+   }
+  },
+  "de": {
+   "alba": {
+    "rows": 126
+   },
+   "estelle": {
+    "rows": 168
+   },
+   "anna": {
+    "rows": 159
+   },
+   "azelma": {
+    "rows": 162
+   },
+   "bill_boerst": {
+    "rows": 137
+   },
+   "caro_davy": {
+    "rows": 107
+   },
+   "charles": {
+    "rows": 126
+   },
+   "cosette": {
+    "rows": 126
+   },
+   "eponine": {
+    "rows": 141
+   },
+   "eve": {
+    "rows": 133
+   },
+   "fantine": {
+    "rows": 133
+   },
+   "george": {
+    "rows": 127
+   },
+   "jane": {
+    "rows": 150
+   },
+   "jean": {
+    "rows": 126
+   },
+   "javert": {
+    "rows": 126
+   },
+   "marius": {
+    "rows": 126
+   },
+   "mary": {
+    "rows": 126
+   },
+   "michael": {
+    "rows": 148
+   },
+   "paul": {
+    "rows": 142
+   },
+   "peter_yearsley": {
+    "rows": 76
+   },
+   "stuart_bell": {
+    "rows": 107
+   },
+   "vera": {
+    "rows": 137
+   }
+  },
+  "es": {
+   "alba": {
+    "rows": 126
+   },
+   "estelle": {
+    "rows": 168
+   },
+   "anna": {
+    "rows": 159
+   },
+   "azelma": {
+    "rows": 162
+   },
+   "bill_boerst": {
+    "rows": 137
+   },
+   "caro_davy": {
+    "rows": 107
+   },
+   "charles": {
+    "rows": 126
+   },
+   "cosette": {
+    "rows": 126
+   },
+   "eponine": {
+    "rows": 141
+   },
+   "eve": {
+    "rows": 133
+   },
+   "fantine": {
+    "rows": 133
+   },
+   "george": {
+    "rows": 127
+   },
+   "jane": {
+    "rows": 150
+   },
+   "jean": {
+    "rows": 126
+   },
+   "javert": {
+    "rows": 126
+   },
+   "marius": {
+    "rows": 126
+   },
+   "mary": {
+    "rows": 126
+   },
+   "michael": {
+    "rows": 148
+   },
+   "paul": {
+    "rows": 142
+   },
+   "peter_yearsley": {
+    "rows": 76
+   },
+   "stuart_bell": {
+    "rows": 107
+   },
+   "vera": {
+    "rows": 137
+   }
+  },
+  "pt": {
+   "alba": {
+    "rows": 126
+   },
+   "estelle": {
+    "rows": 168
+   },
+   "anna": {
+    "rows": 159
+   },
+   "azelma": {
+    "rows": 162
+   },
+   "bill_boerst": {
+    "rows": 137
+   },
+   "caro_davy": {
+    "rows": 107
+   },
+   "charles": {
+    "rows": 126
+   },
+   "cosette": {
+    "rows": 126
+   },
+   "eponine": {
+    "rows": 141
+   },
+   "eve": {
+    "rows": 133
+   },
+   "fantine": {
+    "rows": 133
+   },
+   "george": {
+    "rows": 127
+   },
+   "jane": {
+    "rows": 150
+   },
+   "jean": {
+    "rows": 126
+   },
+   "javert": {
+    "rows": 126
+   },
+   "marius": {
+    "rows": 126
+   },
+   "mary": {
+    "rows": 126
+   },
+   "michael": {
+    "rows": 148
+   },
+   "paul": {
+    "rows": 142
+   },
+   "peter_yearsley": {
+    "rows": 76
+   },
+   "stuart_bell": {
+    "rows": 107
+   },
+   "vera": {
+    "rows": 137
+   }
+  },
+  "it": {
+   "alba": {
+    "rows": 126
+   },
+   "estelle": {
+    "rows": 168
+   },
+   "anna": {
+    "rows": 159
+   },
+   "azelma": {
+    "rows": 162
+   },
+   "bill_boerst": {
+    "rows": 137
+   },
+   "caro_davy": {
+    "rows": 107
+   },
+   "charles": {
+    "rows": 126
+   },
+   "cosette": {
+    "rows": 126
+   },
+   "eponine": {
+    "rows": 141
+   },
+   "eve": {
+    "rows": 133
+   },
+   "fantine": {
+    "rows": 133
+   },
+   "george": {
+    "rows": 127
+   },
+   "jane": {
+    "rows": 150
+   },
+   "jean": {
+    "rows": 126
+   },
+   "javert": {
+    "rows": 126
+   },
+   "marius": {
+    "rows": 126
+   },
+   "mary": {
+    "rows": 126
+   },
+   "michael": {
+    "rows": 148
+   },
+   "paul": {
+    "rows": 142
+   },
+   "peter_yearsley": {
+    "rows": 76
+   },
+   "stuart_bell": {
+    "rows": 107
+   },
+   "vera": {
+    "rows": 137
+   }
+  }
+ }
+}

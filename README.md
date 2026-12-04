@@ -20,7 +20,14 @@ Phones need HTTPS (AudioWorklet, WebGPU, Cache API are secure-context only): dep
 
 ## Models
 `models/<lang>/{model.onnx,assets.json}` (from `thewh1teagle/pocket-tts-onnx`, int8, tokenizer + voices inside) are
-used first, Hugging Face is the fallback. Classic Kyutai voices: `models/classic/*.safetensors`.
+used first, Hugging Face is the fallback.
+
+### Voices
+Each language ships its own built-in voices (inside `assets.json`). In addition, 22 Kyutai voice recordings are available in
+**every** language as `models/voices/<lang>/<voice>.f16` (about 258 KB each, loaded on demand, committed to git). They are
+the recordings encoded with each language's own voice encoder (`tools/encode-voices.mjs`); this reproduces the bundles'
+built-in voices exactly (correlation 1.0000), so it is the same process. Licences and credits: `models/voices/ATTRIBUTION.md`
+(two voices are non-commercial). Voice cloning in the UI is not implemented yet.
 Sizes: en 177 MB, de/es/it/pt 174 MB, fr 402 MB. Licence CC BY 4.0, keep the attribution in the footer.
 Hosting limits per file: GitHub Pages 100 MB, Cloudflare Pages 25 MB, so use object storage/CDN for the weights
 (change `MODEL_REPO` or the `./models` base).

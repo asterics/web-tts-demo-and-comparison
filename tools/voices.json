@@ -1,0 +1,27 @@
+{
+  "_comment": "Source recordings from https://huggingface.co/kyutai/tts-voices (path relative to that repo). License per dataset, see that repo's README.",
+  "voices": {
+    "alba":           { "path": "alba-mackenna/casual.wav", "license": "CC BY 4.0", "credit": "Alba MacKenna" },
+    "estelle":        { "path": "unmute-prod-website/developpeuse-3.wav", "license": "CC0", "credit": "Kyutai" },
+    "anna":           { "path": "vctk/p228_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "azelma":         { "path": "vctk/p303_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "bill_boerst":    { "path": "voice-zero/bill_boerst.wav", "license": "CC0", "credit": "voice-zero" },
+    "caro_davy":      { "path": "voice-zero/caro_davy.wav", "license": "CC0", "credit": "voice-zero" },
+    "charles":        { "path": "vctk/p254_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "cosette":        { "path": "expresso/ex04-ex02_confused_001_channel1_499s.wav", "license": "CC BY-NC 4.0", "credit": "Expresso" },
+    "eponine":        { "path": "vctk/p262_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "eve":            { "path": "vctk/p361_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "fantine":        { "path": "vctk/p244_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "george":         { "path": "vctk/p315_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "jane":           { "path": "vctk/p339_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "jean":           { "path": "ears/p010/freeform_speech_01_enhanced.wav", "license": "CC BY-NC 4.0", "credit": "EARS" },
+    "javert":         { "path": "voice-donations/Butter.wav", "license": "CC0", "credit": "Unmute voice donation" },
+    "marius":         { "path": "voice-donations/Selfie.wav", "license": "CC0", "credit": "Unmute voice donation" },
+    "mary":           { "path": "vctk/p333_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "michael":        { "path": "vctk/p360_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "paul":           { "path": "vctk/p259_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" },
+    "peter_yearsley": { "path": "voice-zero/peter_yearsley.wav", "license": "CC0", "credit": "voice-zero" },
+    "stuart_bell":    { "path": "voice-zero/stuart_bell.wav", "license": "CC0", "credit": "voice-zero" },
+    "vera":           { "path": "vctk/p229_023_enhanced.wav", "license": "CC BY 4.0", "credit": "VCTK" }
+  }
+}

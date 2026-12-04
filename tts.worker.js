@@ -8,13 +8,12 @@
 
 import {
   CACHE_NAME,
-  CLASSIC_VOICE_REPO,
   LANGUAGES,
   MODEL_REPO,
   ORT_WASM_MODULE,
   ORT_WEBGPU_MODULE,
 } from "./config.js";
-import { PocketEngine, readSafetensors } from "./engine.js";
+import { PocketEngine, float16ToFloat32 } from "./engine.js";
 import { TakeMonitor } from "./quality.js";
 
 const post = (msg, transfer) => self.postMessage(msg, transfer ?? []);
@@ -287,19 +286,13 @@ async function disposeCurrent() {
 
 async function ensureVoice(voice) {
   const engine = current.engine;
-  if (voice.startsWith("classic:")) {
+  if (voice.startsWith("voice:")) {
     if (!engine.hasVoice(voice)) {
-      const name = voice.slice("classic:".length);
-      post({ type: "status", text: `Fetching voice “${name}”…` });
-      const key = `${CLASSIC_VOICE_REPO}/${name}.safetensors`;
-      const local = new URL(`${localBase}/classic/${name}.safetensors`, self.location.href).href;
-      const buf = await fetchCached(key, undefined, [local, key]);
-      const { data } = readSafetensors(buf);
-      const bos = engine.bosRow();
-      const cond = new Float32Array(bos.length + data.length);
-      cond.set(bos);
-      cond.set(data, bos.length);
-      engine.registerVoice(voice, cond);
+      const name = voice.slice("voice:".length);
+      post({ type: "status", text: `Loading voice “${name}”…` });
+      const url = new URL(`${localBase}/voices/${current.lang}/${name}.f16`, self.location.href).href;
+      const buf = await fetchCached(url); // cached in the Cache API like the models
+      engine.registerVoice(voice, float16ToFloat32(new Uint8Array(buf)));
     }
     return voice;
   }

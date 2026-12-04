@@ -3,7 +3,7 @@
  * download, inference) happens in tts.worker.js, started lazily after first paint.
  */
 
-import { CLASSIC_VOICES, LANGUAGES, PRESETS, VOICE_DEFAULTS } from "./config.js";
+import { EXTRA_VOICES, LANGUAGES, PRESETS, VOICE_DEFAULTS } from "./config.js";
 import { AdaptiveBuffer, FRAME_SECONDS } from "./jitter.js";
 import { StreamPlayer } from "./audio-player.js";
 
@@ -66,12 +66,14 @@ function fillVoices() {
   g1.label = "Voices for this language";
   for (const v of lang.voices) g1.append(new Option(v, `bundle:${v}`));
   el.voice.append(g1);
-  if (lang.classic) {
-    const g2 = document.createElement("optgroup");
-    g2.label = "Classic Kyutai voices (experimental, ~0.5 MB each)";
-    for (const v of CLASSIC_VOICES) g2.append(new Option(`${v} (classic)`, `classic:${v}`));
-    el.voice.append(g2);
+  const g2 = document.createElement("optgroup");
+  g2.label = "More voices, encoded for this language (~0.25 MB each)";
+  for (const [name, info] of Object.entries(EXTRA_VOICES)) {
+    if (lang.voices.includes(name)) continue; // already built in
+    const nc = info.license.includes("NC") ? " · non-commercial" : "";
+    g2.append(new Option(`${name.replaceAll("_", " ")} (${info.credit}${nc})`, `voice:${name}`));
   }
+  el.voice.append(g2);
   if ([...el.voice.options].some((o) => o.value === previous)) el.voice.value = previous;
 }
 
