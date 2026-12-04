@@ -72,6 +72,13 @@
           <input id="seed" type="number" inputmode="numeric" min="0" step="1" placeholder="random">
           <span class="hint">Fixed seed = identical take each run (good for comparing devices).</span>
         </label>
+        <label>Start-buffer policy
+          <select id="policy">
+            <option value="exact">Exact: smallest buffer that cannot underrun (default)</option>
+            <option value="spec">Conservative: D × (RTF − 0.85)</option>
+          </select>
+          <span class="hint">Only matters on devices slower than 0.85 RTF. Compare the TTFA tile between the two.</span>
+        </label>
         <div class="row"><button id="resetParams" type="button" class="chipbtn">Reset to model defaults</button></div>
         <p class="hint">Speaking rate: Pocket TTS has no rate control, the model sets its own pacing.</p>
       </div>

@@ -14,7 +14,7 @@ const el = Object.fromEntries(
     "modelStatus", "progress", "benchLine", "runStatus",
     "chipBackend", "chipDevice", "chipIso",
     "mTtfa", "mTtfaSplit", "mSpeed", "mRtf", "mRuntime", "mRuntimeSub", "bufBar", "mBuf", "mUnder",
-    "temp", "tempOut", "steps", "stepsOut", "seed", "resetParams", "mBinit", "mBinitSub", "mMem", "mMemSub", "mLast",
+    "policy", "temp", "tempOut", "steps", "stepsOut", "seed", "resetParams", "mBinit", "mBinitSub", "mMem", "mMemSub", "mLast",
   ].map((id) => [id, $(id)]),
 );
 
@@ -320,7 +320,7 @@ function startRun(tap, audioReady = player.unlock()) {
     if (run.genDone) player.end();
   });
   const seed = el.seed.value.trim() === "" ? undefined : Number(el.seed.value) >>> 0;
-  run.params = { temperature: Number(el.temp.value), decodeSteps: Number(el.steps.value), seed: seed ?? "random" };
+  run.params = { bufferPolicy: el.policy.value, temperature: Number(el.temp.value), decodeSteps: Number(el.steps.value), seed: seed ?? "random" };
   state.worker.postMessage({ type: "speak", id: run.id, text, voice: run.voice, temperature: run.params.temperature, decodeSteps: run.params.decodeSteps, seed });
 }
 
@@ -342,7 +342,7 @@ function onPlan(m) {
   const run = state.run;
   if (!run || m.id !== run.id) return;
   run.estS = m.estSeconds;
-  run.ab = new AdaptiveBuffer(m.estSeconds);
+  run.ab = new AdaptiveBuffer(m.estSeconds, el.policy.value);
   setStatus(`Generating… ${m.chunks} chunk${m.chunks > 1 ? "s" : ""}, ~${m.estSeconds.toFixed(1)} s of speech expected`);
 }
 
@@ -358,7 +358,7 @@ function onFrame(m) {
   run.frames++;
   run.generatedS += FRAME_SECONDS;
   run.computeMs += m.computeMs;
-  const ab = run.ab ?? (run.ab = new AdaptiveBuffer(run.estS || 8));
+  const ab = run.ab ?? (run.ab = new AdaptiveBuffer(run.estS || 8, el.policy.value));
   ab.addFrame(m.computeMs);
   run.rtfLast = m.computeMs / 1000 / FRAME_SECONDS;
 
