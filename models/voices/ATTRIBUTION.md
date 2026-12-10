@@ -35,3 +35,8 @@ Each embedding is a derivative of its source recording and keeps that recording'
 - Some recordings are `*_enhanced.wav`, cleaned by Kyutai with ai-coustics (see the tts-voices README).
 - The built-in voices of the model bundles (`alba`, `anna`, `michael`, `estelle`, `javert`, `juergen`, `lola`, `rafael`, `giovanni`) come with the model files (CC BY 4.0, Kyutai Pocket TTS).
 - Not included: the source recordings of `juergen`, `lola`, `rafael` and `giovanni` live in the gated `kyutai/pocket-tts` repo, so these four exist only in their own language.
+
+## Phonon (ptts-wasm framework)
+- `vendor/phonon-tts`: npm package `phonon-tts` 0.8.4, MIT OR Apache-2.0 (licences and `THIRD_PARTY_LICENSES.md` are included).
+- Phonon 31m: Apache-2.0. Phonon 40m models: CC BY-NC 4.0 (non-commercial, gated, not redistributed here).
+- Voice catalog `gradium/phonon-voices`: Apache-2.0, fetched at runtime; `phonon-voices.js` is a pinned index of it.

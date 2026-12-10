@@ -6,3 +6,4 @@ models/pt/
 models/it/
 node_modules/
 *.log
+models/phonon/

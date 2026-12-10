@@ -73,3 +73,8 @@ a { color: var(--accent); }
 .params output { float: right; font-variant-numeric: tabular-nums; color: var(--accent); }
 input[type=range] { width: 100%; accent-color: var(--accent); }
 input[type=number] { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem; font-size: 1rem; color: var(--fg); width: 100%; }
+
+[hidden] { display: none !important; }
+@media (min-width: 560px) { #setupGrid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 760px) { #setupGrid { grid-template-columns: repeat(3, 1fr); } }
+code { font-size: .85em; }

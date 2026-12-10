@@ -32,6 +32,25 @@ Sizes: en 177 MB, de/es/it/pt 174 MB, fr 402 MB. Licence CC BY 4.0, keep the att
 Hosting limits per file: GitHub Pages 100 MB, Cloudflare Pages 25 MB, so use object storage/CDN for the weights
 (change `MODEL_REPO` or the `./models` base).
 
+## Frameworks (compare both with the same telemetry)
+The **Framework** selector switches the engine; the adaptive buffer, player, backend benchmark and HUD are shared, so the
+telemetry (TTFA split, live speed, buffer health, underruns, memory, take quality) is directly comparable.
+
+| | pocket-tts | ptts-wasm |
+|---|---|---|
+| Runtime | onnxruntime-web (`tts.worker.js`, `engine.js`) | Rust/WASM `phonon-tts` 0.8.4, vendored in `vendor/phonon-tts` (`phonon-engine.js`) |
+| Models | Kyutai Pocket TTS 100M, int8, en/fr/de/es/pt/it | Gradium Phonon 31m (en, Apache-2.0), Phonon 40m en/fr/de/es/pt + multilingual (CC BY-NC 4.0, gated) |
+| Voices | built-in + 22 encoded Kyutai voices per language | model default + the Gradium catalog (154 voices, 14 languages, Apache-2.0) |
+| Parameters | temperature, decode steps, seed | temperature, seed, speaking pace (`duration_delta`) |
+| Backends | WASM SIMD (threads if isolated) / WebGPU, auto-benchmarked | same (`device: cpu / webgpu`), auto-benchmarked |
+| Take quality | end-of-speech signal | audio-only check |
+
+Phonon models are looked up in `models/phonon/<id>/` first; Phonon 31m falls back to Hugging Face. The gated 40m models need
+`HF_TOKEN=... ./download-phonon.sh` (accept the terms on each model page first). The 40m models are **non-commercial**.
+Speaking pace is a load-time condition of the checkpoint, so changing it reloads the model once (about 1 s, no new benchmark).
+
+Note: ptts-wasm's WebGPU engine and both frameworks skip software WebGPU adapters (SwiftShader, llvmpipe), which only slow the benchmark down.
+
 ## Parameters
 Starting voice and seed per language (`LANGUAGES` in `config.js`): English alba/0, French javert/0, German alba/0, Spanish lola/0,
 Portuguese alba/1, Italian alba/0. The seed is pre-filled (reproducible takes); clear the field for a random take.

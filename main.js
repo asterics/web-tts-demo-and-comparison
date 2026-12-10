@@ -3,14 +3,16 @@
  * download, inference) happens in tts.worker.js, started lazily after first paint.
  */
 
-import { EXTRA_VOICES, LANGUAGES, PRESETS, VOICE_DEFAULTS } from "./config.js";
+import { EXTRA_VOICES, FRAMEWORKS, LANGUAGES, PRESETS, PTTS_MODELS, PTTS_PACE, VOICE_DEFAULTS } from "./config.js";
+import { PHONON_VOICES } from "./phonon-voices.js";
+import { PhononEngine } from "./phonon-engine.js";
 import { AdaptiveBuffer, FRAME_SECONDS } from "./jitter.js";
 import { StreamPlayer } from "./audio-player.js";
 
 const $ = (id) => document.getElementById(id);
 const el = Object.fromEntries(
   [
-    "lang", "voice", "backend", "text", "loadBtn", "speakBtn", "stopBtn", "copyBtn", "clearBtn",
+    "framework", "lang", "model", "voice", "backend", "pace", "paceOut", "paceRow", "stepsRow", "rateNote", "text", "loadBtn", "speakBtn", "stopBtn", "copyBtn", "clearBtn",
     "modelStatus", "progress", "benchLine", "runStatus",
     "chipBackend", "chipDevice", "chipIso",
     "mTtfa", "mTtfaSplit", "mSpeed", "mRtf", "mRuntime", "mRuntimeSub", "bufBar", "mBuf", "mUnder",
@@ -19,13 +21,15 @@ const el = Object.fromEntries(
 );
 
 const state = {
-  worker: null,
+  worker: null, // the ONNX worker (pocket-tts framework)
+  ptts: null, // the PhononEngine (ptts-wasm framework)
   ready: false,
   loading: false,
-  loadedLang: null,
+  loadedKey: null, // framework:model:language of the loaded model
+  loadedPace: 0,
   runtime: null, // last "ready" message from the worker
   device: null,
-  cached: {}, // lang -> bool
+  cached: {}, // model key -> bool
   seq: 0,
   run: null,
   lastRun: null,
@@ -38,6 +42,26 @@ const modelRepo = new URLSearchParams(location.search).get("models") || undefine
 const fmtMs = (ms) => (ms == null ? "—" : ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 const fmtMB = (bytes) => `${(bytes / 1048576).toFixed(0)} MB`;
 const setStatus = (s) => (el.runStatus.textContent = s);
+
+const fw = () => el.framework.value;
+/** Identifies the loaded model: framework, model and (for ptts) the text language. */
+const modelKey = () => (fw() === "ptts" ? `ptts:${el.model.value}:${el.lang.value}` : `pocket:${el.lang.value}`);
+const keyOf = (m) => m.key ?? (m.lang ? `pocket:${m.lang}` : null);
+const modelLabel = () => (fw() === "ptts" ? PTTS_MODELS[el.model.value]?.label : LANGUAGES[el.lang.value].label);
+const modelSizeMB = () => (fw() === "ptts" ? PTTS_MODELS[el.model.value]?.sizeMB : LANGUAGES[el.lang.value].sizeMB);
+
+/** The engine of the selected framework; both speak the same message protocol. */
+function engine() {
+  if (fw() === "ptts") {
+    if (!state.ptts) {
+      state.ptts = new PhononEngine();
+      state.ptts.onmessage = (e) => onWorkerMessage(e.data);
+    }
+    return state.ptts;
+  }
+  startWorker();
+  return state.worker;
+}
 
 /* ───────────────────────────── audio output ───────────────────────────── */
 
@@ -54,14 +78,65 @@ const player = new StreamPlayer({
 
 /* ───────────────────────────── setup UI ───────────────────────────── */
 
+function fillFrameworks() {
+  for (const [id, f] of Object.entries(FRAMEWORKS)) el.framework.add(new Option(f.label, id));
+}
+
+/** ptts-wasm only has models for the languages of PTTS_MODELS. */
 function fillLanguages() {
-  for (const [code, l] of Object.entries(LANGUAGES)) el.lang.add(new Option(`${l.label} · ${l.sizeMB} MB`, code));
+  const previous = el.lang.value;
+  const supported = fw() === "ptts" ? new Set(Object.values(PTTS_MODELS).flatMap((x) => x.langs)) : null;
+  el.lang.innerHTML = "";
+  for (const [code, l] of Object.entries(LANGUAGES)) if (!supported || supported.has(code)) el.lang.add(new Option(l.label, code));
+  el.lang.value = [...el.lang.options].some((o) => o.value === previous) ? previous : "en";
+}
+
+function fillModels() {
+  el.model.innerHTML = "";
+  if (fw() === "ptts") {
+    for (const [id, x] of Object.entries(PTTS_MODELS)) {
+      if (x.langs.includes(el.lang.value)) el.model.add(new Option(`${x.label} · ${x.sizeMB} MB · ${x.license}`, id));
+    }
+    markGatedModels();
+  } else {
+    el.model.add(new Option(`Pocket TTS 100M · ${LANGUAGES[el.lang.value].sizeMB} MB int8 · CC BY 4.0`, "pocket"));
+  }
+}
+
+/** Gated Phonon models only work when their files were downloaded into models/phonon/<id>/. */
+async function markGatedModels() {
+  for (const opt of el.model.options) {
+    const x = PTTS_MODELS[opt.value];
+    if (!x?.gated) continue;
+    try {
+      const url = new URL(`${modelRepo ?? "./models"}/phonon/${opt.value}/config.json`, location.href);
+      const r = await fetch(url, { method: "HEAD" });
+      if (!r.ok || (r.headers.get("content-type") || "").includes("text/html")) throw new Error("missing");
+    } catch {
+      if (!opt.text.includes("download required")) opt.text += " · download required";
+    }
+  }
 }
 
 function fillVoices(resetVoice = true) {
   const lang = LANGUAGES[el.lang.value];
   const previous = el.voice.value;
   el.voice.innerHTML = "";
+  if (fw() === "ptts") {
+    const g0 = document.createElement("optgroup");
+    g0.label = "Model default";
+    g0.append(new Option("default voice of the model", "ptts:default"));
+    el.voice.append(g0);
+    const g1 = document.createElement("optgroup");
+    g1.label = `Gradium voices · ${el.lang.value} (~0.25 MB each)`;
+    for (const [id, name, language, locale, gender, age] of PHONON_VOICES) {
+      if (language !== el.lang.value) continue;
+      g1.append(new Option(`${name} — ${[gender === "F" ? "female" : gender === "M" ? "male" : "", age, locale].filter(Boolean).join(", ")}`, `ptts:${id}`));
+    }
+    el.voice.append(g1);
+    el.voice.value = resetVoice || ![...el.voice.options].some((o) => o.value === previous) ? "ptts:default" : previous;
+    return;
+  }
   const g1 = document.createElement("optgroup");
   g1.label = "Voices for this language";
   for (const v of lang.voices) g1.append(new Option(v, `bundle:${v}`));
@@ -79,17 +154,24 @@ function fillVoices(resetVoice = true) {
   else if ([...el.voice.options].some((o) => o.value === previous)) el.voice.value = previous;
 }
 
+/** Shows the controls of the selected framework (pace is a Phonon condition, decode steps a Pocket TTS knob). */
+function syncFrameworkUi() {
+  const ptts = fw() === "ptts";
+  el.paceRow.hidden = !ptts;
+  el.stepsRow.hidden = ptts;
+  el.rateNote.hidden = ptts;
+}
+
 function setPreset(kind) {
   state.presetKind = kind;
   el.text.value = PRESETS[el.lang.value][kind];
 }
 
 function updateLoadButton() {
-  const lang = el.lang.value;
-  const size = LANGUAGES[lang].sizeMB;
-  el.loadBtn.hidden = state.ready && state.loadedLang === lang;
+  const key = modelKey();
+  el.loadBtn.hidden = state.ready && state.loadedKey === key;
   el.loadBtn.disabled = state.loading;
-  el.loadBtn.textContent = state.cached[lang] ? "Load model (cached)" : `Download model (${size} MB)`;
+  el.loadBtn.textContent = state.cached[key] ? "Load model (cached)" : `Download model (${modelSizeMB()} MB)`;
 }
 
 function updateButtons() {
@@ -118,18 +200,22 @@ function startWorker() {
   state.worker.postMessage({ type: "cache-status", lang: el.lang.value, modelRepo });
 }
 
+function requestCacheStatus() {
+  engine().postMessage({ type: "cache-status", key: modelKey(), lang: el.lang.value, model: el.model.value, modelRepo });
+}
+
 function loadModel() {
   if (state.loading) return;
-  startWorker();
+  const target = engine();
   state.loading = true;
   state.ready = false;
   el.progress.hidden = false;
   el.progress.value = 0;
   el.benchLine.textContent = "";
-  el.modelStatus.textContent = state.cached[el.lang.value] ? "Loading model from cache…" : "Downloading model…";
+  el.modelStatus.textContent = state.cached[modelKey()] ? "Loading model from cache…" : "Downloading model…";
   updateLoadButton();
   updateButtons();
-  state.worker.postMessage({ type: "load", lang: el.lang.value, backend: el.backend.value, modelRepo });
+  target.postMessage({ type: "load", key: modelKey(), lang: el.lang.value, model: el.model.value, backend: el.backend.value, pace: Number(el.pace.value), modelRepo });
 }
 
 function onWorkerMessage(m) {
@@ -139,12 +225,14 @@ function onWorkerMessage(m) {
       el.chipIso.classList.toggle("on", m.crossOriginIsolated);
       break;
     case "cache-status": {
-      state.cached[m.lang] = m.cached;
+      const key = keyOf(m);
+      state.cached[key] = m.cached;
       updateLoadButton();
+      if (key !== modelKey()) break;
       // Repeat visit: weights are already on disk, so starting is instant and free.
-      if (m.cached && m.lang === el.lang.value && !state.ready && !state.loading) loadModel();
+      if (m.cached && !state.ready && !state.loading) loadModel();
       else if (!m.cached && !state.loading) {
-        el.modelStatus.textContent = `Model not downloaded yet (${LANGUAGES[m.lang].sizeMB} MB, cached for next time).`;
+        el.modelStatus.textContent = m.note ?? `Model not downloaded yet (${modelSizeMB()} MB, cached for next time).`;
       }
       break;
     }
@@ -179,10 +267,17 @@ function onWorkerMessage(m) {
     case "done":
       onGenerationDone(m);
       break;
+    case "configured":
+      state.loadedPace = m.pace;
+      if (state.pendingSpeak) {
+        state.pendingSpeak = false;
+        startRun(performance.now());
+      }
+      break;
     case "cache-cleared":
       state.cached = {};
       state.ready = false;
-      state.loadedLang = null;
+      state.loadedKey = null;
       el.modelStatus.textContent = "Cache cleared.";
       updateLoadButton();
       break;
@@ -196,21 +291,22 @@ function onReady(m) {
   state.loading = false;
   state.runtime = m;
   if (m.device) state.device = m.device;
-  if (m.lang !== el.lang.value) return loadModel(); // user switched language meanwhile
+  if (keyOf(m) !== modelKey()) return loadModel(); // user switched model/framework meanwhile
   state.ready = true;
-  state.loadedLang = m.lang;
-  state.cached[m.lang] = true;
+  state.loadedKey = keyOf(m);
+  state.loadedPace = m.pace ?? 0;
+  state.cached[state.loadedKey] = true;
   el.progress.hidden = true;
   el.progress.value = 1;
 
   const runtimeText = m.provider === "webgpu" ? "WebGPU" : `WASM (Threads: ${m.threads})`;
-  el.modelStatus.textContent = `Model ready · ${LANGUAGES[m.lang].label} · ${m.backend} · loaded in ${fmtMs(m.loadMs)}`;
+  el.modelStatus.textContent = `Model ready · ${modelLabel()} · ${m.backend} · loaded in ${fmtMs(m.loadMs)}`;
   el.mRuntime.textContent = runtimeText;
-  el.mRuntimeSub.textContent = m.backend;
-  el.chipBackend.textContent = `Backend: ${m.backend}`;
+  el.mRuntimeSub.textContent = [m.backend, m.notes].filter(Boolean).join(" · ");
+  el.chipBackend.textContent = `Backend: ${fw() === "ptts" ? "ptts-wasm" : "pocket-tts"} · ${m.backend}`;
   el.chipBackend.classList.add("on");
   const b = m.bench || {};
-  const fmtBench = (k, label) => (k in b ? `${label} ${typeof b[k] === "number" ? `${b[k]} ms/frame` : "unavailable"}` : null);
+  const fmtBench = (k, label) => (k in b ? `${label} ${typeof b[k] === "number" ? `${b[k]} ms/frame` : `unavailable (${String(b[k].error).slice(0, 70)})`}` : null);
   const parts = [fmtBench("wasm", "WASM"), fmtBench("webgpu", "WebGPU")].filter(Boolean);
   el.benchLine.textContent = `Warm-up benchmark (3 frames, budget 80 ms): ${parts.join(" · ")} → using ${m.backend}.`;
   renderDevice();
@@ -218,17 +314,18 @@ function onReady(m) {
   applyDefaults();
   updateLoadButton();
   updateButtons();
-  state.worker.postMessage({ type: "prepare-voice", voice: el.voice.value });
+  engine().postMessage({ type: "prepare-voice", voice: el.voice.value });
 
   if (state.pendingSpeak) {
     state.pendingSpeak = false;
-    startRun(performance.now());
+    proceedToRun(performance.now());
   } else setStatus("Ready. Tap Speak.");
 }
 
 /** Model defaults (per language) overridden by the measured-best values for the selected voice. */
 function currentDefaults() {
   const base = state.modelDefaults ?? { temperature: 0.3, decodeSteps: 1, maxDecodeSteps: 4 };
+  if (fw() === "ptts") return { temperature: 0.3, decodeSteps: 1, maxDecodeSteps: 1, seed: LANGUAGES[el.lang.value].defaultSeed, pace: PTTS_PACE.default };
   return { ...base, seed: LANGUAGES[el.lang.value].defaultSeed, ...VOICE_DEFAULTS[`${el.lang.value}/${el.voice.value}`] };
 }
 
@@ -240,6 +337,7 @@ function applyDefaults(force = false) {
     el.temp.value = d.temperature;
     el.steps.value = d.decodeSteps;
   }
+  if (force || !state.paceTouched) el.pace.value = d.pace ?? PTTS_PACE.default;
   if (force || !state.seedTouched) el.seed.value = d.seed;
   syncParamLabels();
 }
@@ -248,6 +346,7 @@ function syncParamLabels() {
   const t = Number(el.temp.value);
   el.tempOut.textContent = t.toFixed(2);
   el.stepsOut.textContent = el.steps.value;
+  el.paceOut.textContent = (Number(el.pace.value) >= 0 ? "+" : "") + Number(el.pace.value).toFixed(2);
   el.tempWarn.textContent = t < 0.2 ? "Below ~0.2 these models often never finish the sentence (see Take quality)." : "";
 }
 
@@ -257,7 +356,7 @@ function showQuality(run, quality) {
   if (quality.ok) {
     el.mQuality.textContent = "✔ complete";
     el.mQuality.className = "v good";
-    el.mQualitySub.textContent = "End-of-speech detected and enough audio for the text.";
+    el.mQualitySub.textContent = quality.audioOnly ? "Audio present, not silent, plausible length (this framework has no end-of-speech signal: audio-only check)." : "End-of-speech detected and enough audio for the text.";
   } else {
     el.mQuality.textContent = "⚠ incomplete";
     el.mQuality.className = "v bad";
@@ -302,9 +401,21 @@ function speak() {
   // Everything audio-related that needs a user gesture happens synchronously, first.
   const tap = performance.now();
   const audioReady = player.unlock();
-  if (!state.ready || state.loadedLang !== el.lang.value) {
+  if (!state.ready || state.loadedKey !== modelKey()) {
     state.pendingSpeak = true;
     loadModel();
+    return;
+  }
+  proceedToRun(tap, audioReady);
+}
+
+/** ptts: the speaking pace is a load-time condition, so a changed pace reloads the model (about 1 s) first. */
+function proceedToRun(tap, audioReady = player.unlock()) {
+  const pace = Number(el.pace.value);
+  if (fw() === "ptts" && pace !== state.loadedPace) {
+    state.pendingSpeak = true;
+    setStatus("Applying speaking pace…");
+    engine().postMessage({ type: "configure", pace });
     return;
   }
   startRun(tap, audioReady);
@@ -318,6 +429,8 @@ function startRun(tap, audioReady = player.unlock()) {
     tap,
     text,
     voice: el.voice.value,
+    framework: fw(),
+    model: el.model.value,
     ab: null,
     started: false,
     wantStart: false,
@@ -335,7 +448,8 @@ function startRun(tap, audioReady = player.unlock()) {
     genDone: false,
     finished: false,
     stopped: false,
-    computeMs: 0,
+    measuredMs: 0,
+    measuredFrames: 0,
     rtfLast: null,
   };
   state.run = run;
@@ -353,8 +467,8 @@ function startRun(tap, audioReady = player.unlock()) {
     if (run.genDone) player.end();
   });
   const seed = el.seed.value.trim() === "" ? undefined : Number(el.seed.value) >>> 0;
-  run.params = { bufferPolicy: el.policy.value, temperature: Number(el.temp.value), decodeSteps: Number(el.steps.value), seed: seed ?? "random" };
-  state.worker.postMessage({ type: "speak", id: run.id, text, voice: run.voice, temperature: run.params.temperature, decodeSteps: run.params.decodeSteps, seed });
+  run.params = { bufferPolicy: el.policy.value, temperature: Number(el.temp.value), seed: seed ?? "random", ...(fw() === "ptts" ? { pace: Number(el.pace.value) } : { decodeSteps: Number(el.steps.value) }) };
+  engine().postMessage({ type: "speak", id: run.id, text, voice: run.voice, temperature: run.params.temperature, decodeSteps: run.params.decodeSteps, seed });
 }
 
 function resetHud() {
@@ -379,7 +493,7 @@ function onPlan(m) {
   if (!run || m.id !== run.id) return;
   run.estS = m.estSeconds;
   run.ab = new AdaptiveBuffer(m.estSeconds, el.policy.value);
-  setStatus(`Generating… ${m.chunks} chunk${m.chunks > 1 ? "s" : ""}, ~${m.estSeconds.toFixed(1)} s of speech expected`);
+  setStatus(`Generating… ${m.chunks ? `${m.chunks} chunk${m.chunks > 1 ? "s" : ""}, ` : ""}~${m.estSeconds.toFixed(1)} s of speech expected`);
 }
 
 function onFrame(m) {
@@ -391,21 +505,26 @@ function onFrame(m) {
     run.inferenceMs = now - run.tap;
     el.mTtfa.textContent = `${fmtMs(run.inferenceMs)} …`;
   }
-  run.frames++;
-  run.generatedS += FRAME_SECONDS;
-  run.computeMs += m.computeMs;
+  const n = m.frames ?? 1; // WebGPU chunks carry 1, 2, 4 or 8 frames
+  run.frames += n;
+  run.generatedS += n * FRAME_SECONDS;
+  if (m.computeMs != null) {
+    run.measuredMs += m.computeMs * n;
+    run.measuredFrames += n;
+    run.rtfLast = m.computeMs / 1000 / FRAME_SECONDS;
+  }
   const ab = run.ab ?? (run.ab = new AdaptiveBuffer(run.estS || 8, el.policy.value));
-  ab.addFrame(m.computeMs);
-  run.rtfLast = m.computeMs / 1000 / FRAME_SECONDS;
+  ab.addFrame(m.computeMs, n);
 
   if (run.audioReady) player.push(m.pcm);
   else run.early.push(m.pcm);
 
-  const rtf = ab.rtf;
-  const speed = 1 / rtf;
-  el.mSpeed.textContent = `${speed.toFixed(1)}× realtime`;
-  el.mSpeed.className = `v ${speed >= 1.3 ? "good" : speed >= 1 ? "warn" : "bad"}`;
-  el.mRtf.textContent = `RTF ${rtf.toFixed(2)} (avg) · ${run.rtfLast.toFixed(2)} (last)`;
+  if (ab.rtf !== null) {
+    const speed = 1 / ab.rtf;
+    el.mSpeed.textContent = `${speed.toFixed(1)}× realtime`;
+    el.mSpeed.className = `v ${speed >= 1.3 ? "good" : speed >= 1 ? "warn" : "bad"}`;
+    el.mRtf.textContent = `RTF ${ab.rtf.toFixed(2)} (avg) · ${run.rtfLast.toFixed(2)} (last)`;
+  }
   maybeStart(run, false);
 }
 
@@ -475,8 +594,10 @@ function finishRun(message) {
   if (!run || run.finished) return;
   run.finished = true;
   const audio = run.audioSeconds ?? run.generatedS;
-  const avgSpeed = run.computeMs ? (run.frames * FRAME_SECONDS * 1000) / run.computeMs : null;
+  const avgSpeed = run.measuredMs ? (run.measuredFrames * FRAME_SECONDS * 1000) / run.measuredMs : null;
   state.lastRun = {
+    framework: run.framework,
+    model: run.model === "pocket" ? "pocket-tts" : run.model,
     backend: state.runtime?.backend,
     language: el.lang.value,
     voice: run.voice,
@@ -504,7 +625,7 @@ function stop() {
   const run = state.run;
   if (!run || run.finished) return;
   run.stopped = true;
-  state.worker.postMessage({ type: "cancel", id: run.id });
+  engine().postMessage({ type: "cancel", id: run.id });
   player.stop();
   finishRun();
 }
@@ -537,9 +658,32 @@ async function updateMemory() {
 
 /* ───────────────────────────── wiring ───────────────────────────── */
 
+/** Selection of framework/language/model changed: refill the dependent selectors and re-check the cache. */
+function onSelectionChanged({ keepVoice = false, keepModels = false } = {}) {
+  const old = state.presetKind;
+  if (!keepModels) fillModels(); // rebuilding the list would reset the user's model choice
+  fillVoices(!keepVoice);
+  syncFrameworkUi();
+  state.paramsTouched = false; // defaults differ per framework, language and model
+  state.seedTouched = false;
+  state.paceTouched = false;
+  state.modelDefaults = undefined;
+  applyDefaults();
+  const wasPreset = Object.values(PRESETS).some((p) => Object.values(p).includes(el.text.value));
+  if (wasPreset) setPreset(old);
+  state.ready = false;
+  state.pendingSpeak = false;
+  updateLoadButton();
+  requestCacheStatus();
+  if (!state.cached[modelKey()]) el.modelStatus.textContent = `${modelLabel()} not loaded (${modelSizeMB()} MB).`;
+}
+
 function init() {
+  fillFrameworks();
   fillLanguages();
+  fillModels();
   fillVoices();
+  syncFrameworkUi();
   applyDefaults();
   setPreset("short");
   renderDevice();
@@ -561,6 +705,10 @@ function init() {
   el.speakBtn.addEventListener("click", speak);
   el.stopBtn.addEventListener("click", stop);
   el.seed.addEventListener("input", () => (state.seedTouched = true));
+  el.pace.addEventListener("input", () => {
+    state.paceTouched = true;
+    syncParamLabels();
+  });
   for (const input of [el.temp, el.steps]) {
     input.addEventListener("input", () => {
       state.paramsTouched = true;
@@ -570,12 +718,18 @@ function init() {
   el.resetParams.addEventListener("click", () => {
     state.paramsTouched = false;
     state.seedTouched = false;
+    state.paceTouched = false;
     applyDefaults(true);
   });
   el.loadBtn.addEventListener("click", loadModel);
   el.clearBtn.addEventListener("click", () => {
     startWorker();
-    state.worker.postMessage({ type: "clear-cache" });
+    state.worker?.postMessage({ type: "clear-cache" });
+    if (!state.ptts) {
+      state.ptts = new PhononEngine();
+      state.ptts.onmessage = (e) => onWorkerMessage(e.data);
+    }
+    state.ptts.postMessage({ type: "clear-cache" });
   });
   el.copyBtn.addEventListener("click", async () => {
     const report = JSON.stringify(
@@ -583,7 +737,9 @@ function init() {
         when: new Date().toISOString(),
         userAgent: navigator.userAgent,
         device: state.device,
-        runtime: state.runtime && { backend: state.runtime.backend, threads: state.runtime.threads, bench: state.runtime.bench, loadMs: state.runtime.loadMs },
+        framework: fw(),
+        model: modelLabel(),
+        runtime: state.runtime && { backend: state.runtime.backend, threads: state.runtime.threads, bench: state.runtime.bench, loadMs: state.runtime.loadMs, notes: state.runtime.notes },
         audio: { output: player.label, contextRate: player.sampleRate },
         lastRun: state.lastRun,
       },
@@ -598,28 +754,18 @@ function init() {
     }
   });
 
-  el.lang.addEventListener("change", () => {
-    const old = state.presetKind;
-    fillVoices();
-    state.paramsTouched = false; // defaults differ per language
-    state.seedTouched = false;
-    applyDefaults();
-    const wasPreset = Object.values(PRESETS).some((p) => Object.values(p).includes(el.text.value));
-    if (wasPreset) setPreset(old);
-    state.ready = false;
-    updateLoadButton();
-    if (state.worker) state.worker.postMessage({ type: "cache-status", lang: el.lang.value, modelRepo });
-    else startWorker();
-    if (!state.cached[el.lang.value]) {
-      el.modelStatus.textContent = `Model for ${LANGUAGES[el.lang.value].label} not loaded (${LANGUAGES[el.lang.value].sizeMB} MB).`;
-    }
+  el.framework.addEventListener("change", () => {
+    fillLanguages(); // ptts-wasm has no Italian model
+    onSelectionChanged();
   });
+  el.lang.addEventListener("change", () => onSelectionChanged());
+  el.model.addEventListener("change", () => onSelectionChanged({ keepVoice: true, keepModels: true }));
   el.voice.addEventListener("change", () => {
     applyDefaults();
-    if (state.ready) state.worker.postMessage({ type: "prepare-voice", voice: el.voice.value });
+    if (state.ready) engine().postMessage({ type: "prepare-voice", voice: el.voice.value });
   });
   el.backend.addEventListener("change", () => {
-    if (state.ready || state.cached[el.lang.value]) loadModel();
+    if (state.ready || state.cached[modelKey()]) loadModel();
   });
 
   // Zero-blocker first paint: the worker (and with it the ONNX runtime) starts only now.

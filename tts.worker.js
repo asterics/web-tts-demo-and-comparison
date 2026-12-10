@@ -141,12 +141,20 @@ async function loadOrt(wantWebGpu) {
   ort.env.logLevel = "error";
 }
 
-async function webGpuUsable() {
+const SOFTWARE_GPU = /swiftshader|llvmpipe|lavapipe|software|basic render/i;
+
+/** Is there a hardware WebGPU adapter? Software adapters (SwiftShader, llvmpipe) only waste the benchmark. */
+async function gpuStatus() {
   try {
-    if (!self.navigator?.gpu) return false;
-    return !!(await self.navigator.gpu.requestAdapter());
-  } catch {
-    return false;
+    if (!self.navigator?.gpu) return { ok: false, reason: "this browser has no WebGPU", present: false };
+    const adapter = await self.navigator.gpu.requestAdapter();
+    if (!adapter) return { ok: false, reason: "no WebGPU adapter", present: true };
+    const i = adapter.info ?? (await adapter.requestAdapterInfo?.()) ?? {};
+    const desc = [i.vendor, i.architecture, i.description].filter(Boolean).join(" ");
+    if (adapter.isFallbackAdapter || SOFTWARE_GPU.test(desc)) return { ok: false, reason: `software adapter (${desc || "fallback"})`, present: true };
+    return { ok: true, present: true };
+  } catch (err) {
+    return { ok: false, reason: String(err?.message ?? err), present: true };
   }
 }
 
@@ -198,12 +206,14 @@ async function load({ lang, backend }) {
   const downloadMs = performance.now() - t0;
 
   post({ type: "status", text: "Loading inference runtime…" });
-  const gpuOk = backend !== "wasm" && (await webGpuUsable());
+  const gpu = backend === "wasm" ? { ok: false, present: false } : await gpuStatus();
+  const gpuOk = gpu.ok;
   await loadOrt(gpuOk);
   const threads = threadsForRuntime();
 
   const voiceName = LANGUAGES[lang].voices.find((v) => v in assets.voices) ?? Object.keys(assets.voices)[0];
   const candidates = {}; // provider -> {engine, ms}
+  if (gpu.present && !gpu.ok) candidates.webgpu = { error: gpu.reason }; // say why WebGPU was not tried
 
   const tryProvider = async (provider) => {
     post({ type: "status", text: `Initialising ${provider === "wasm" ? "WASM SIMD" : "WebGPU"}…` });
@@ -339,7 +349,7 @@ async function speak({ id, text, voice, temperature, decodeSteps, seed }) {
     audioSeconds += f.pcm.length / engine.sampleRate;
     computeTotal += computeMs;
     post(
-      { type: "frame", id, pcm: f.pcm, index: frames - 1, computeMs, stepMs: f.stepMs, prefillMs: f.prefillMs, chunk: f.chunk, sinceStartMs: now - received },
+      { type: "frame", id, pcm: f.pcm, frames: 1, index: frames - 1, computeMs, stepMs: f.stepMs, prefillMs: f.prefillMs, chunk: f.chunk, sinceStartMs: now - received },
       [f.pcm.buffer],
     );
     // ORT resolves run() in a microtask, so hand control back to the event loop

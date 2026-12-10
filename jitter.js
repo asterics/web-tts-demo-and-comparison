@@ -49,9 +49,14 @@ export class AdaptiveBuffer {
     this.targetSeconds = null;
   }
 
-  /** Record one generated frame; `computeMs` excludes text prefill. */
-  addFrame(computeMs) {
-    this.frames++;
+  /**
+   * Record `n` generated frames (one per call for most engines, 1/2/4/8 for WebGPU chunks).
+   * `computeMs` is the compute time PER FRAME, excluding text prefill; `null` = unknown, count the
+   * frames but leave the speed estimate alone.
+   */
+  addFrame(computeMs, n = 1) {
+    this.frames += n;
+    if (computeMs == null) return this.rtf;
     this.lastSample = computeMs / 1000 / FRAME_SECONDS;
     this.rtf = this.rtf === null ? this.lastSample : EMA_ALPHA * this.lastSample + (1 - EMA_ALPHA) * this.rtf;
     return this.rtf;

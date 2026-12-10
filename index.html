@@ -24,9 +24,15 @@
 <main>
   <section class="card" aria-labelledby="hSetup">
     <h2 id="hSetup">Setup</h2>
-    <div class="grid3">
+    <div class="grid3" id="setupGrid">
+      <label>Framework
+        <select id="framework"></select>
+      </label>
       <label>Language
         <select id="lang"></select>
+      </label>
+      <label>Model
+        <select id="model"></select>
       </label>
       <label>Voice
         <select id="voice"></select>
@@ -65,7 +71,11 @@
           <span class="hint">Sampling noise. Lower = steadier, higher = livelier. Defaults are tuned per voice.</span>
           <span class="hint warn" id="tempWarn"></span>
         </label>
-        <label>Decode steps <output id="stepsOut">1</output>
+        <label id="paceRow" hidden>Speaking pace <output id="paceOut">0.00</output>
+          <input id="pace" type="range" min="-0.5" max="0.5" step="0.05" value="0">
+          <span class="hint">Phonon's <code>duration_delta</code>: negative = faster speech, positive = slower (about −25% to +15% duration). Applied by reloading the model (about 1 s).</span>
+        </label>
+        <label id="stepsRow">Decode steps <output id="stepsOut">1</output>
           <input id="steps" type="range" min="1" max="4" step="1" value="1">
           <span class="hint">Flow-matching steps per frame. More = slightly smoother audio, proportionally slower.</span>
         </label>
@@ -81,7 +91,7 @@
           <span class="hint">Only matters on devices slower than 0.85 RTF. Compare the TTFA tile between the two.</span>
         </label>
         <div class="row"><button id="resetParams" type="button" class="chipbtn">Reset to model defaults</button></div>
-        <p class="hint">Speaking rate: Pocket TTS has no rate control, the model sets its own pacing.</p>
+        <p class="hint" id="rateNote">Speaking rate: Pocket TTS has no rate control, the model sets its own pacing. Choose the ptts-wasm framework for a pace control.</p>
       </div>
     </details>
     <div class="row actions">

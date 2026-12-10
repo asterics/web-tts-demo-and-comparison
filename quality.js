@@ -48,3 +48,32 @@ export class TakeMonitor {
     return { ok: problems.length === 0, problems, chunks: this.chunks.map((c) => ({ ...c })) };
   }
 }
+
+/**
+ * Audio-only variant for engines that expose no end-of-speech signal (ptts-wasm): flags empty audio,
+ * audio that is mostly silence, and audio far too short for the text (> 6 words per second).
+ */
+export class AudioMonitor {
+  constructor(words) {
+    this.words = words;
+    this.frames = 0;
+    this.silent = 0;
+  }
+
+  addPcm(pcm, frameSize = 1920) {
+    for (let i = 0; i + frameSize <= pcm.length; i += frameSize) {
+      this.frames++;
+      if (frameRms(pcm.subarray(i, i + frameSize)) < SILENT_RMS) this.silent++;
+    }
+  }
+
+  summary() {
+    const problems = [];
+    if (this.frames === 0) problems.push("no audio was produced");
+    else {
+      if (this.silent / this.frames > MAX_SILENT_FRACTION) problems.push("mostly silence");
+      if (this.words > 3 && (this.frames * 0.08) / this.words < 1 / 6) problems.push("very short audio: text probably cut off");
+    }
+    return { ok: problems.length === 0, problems, chunks: [{ frames: this.frames, silent: this.silent, tokens: this.words, eos: null }], audioOnly: true };
+  }
+}

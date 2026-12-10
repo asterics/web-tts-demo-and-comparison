@@ -124,3 +124,39 @@ export const VOICE_DEFAULTS = {
   "it/bundle:alba": T07,
   "it/bundle:giovanni": T07,
 };
+
+/* ───────────────────────── model frameworks ───────────────────────── */
+
+/**
+ * Model frameworks that can be compared with the same telemetry:
+ *  - "pocket": Kyutai Pocket TTS (100M) exported to ONNX, run with onnxruntime-web (tts.worker.js)
+ *  - "ptts":   Gradium Phonon models run by the Rust/WASM runtime `phonon-tts` (xn-ptts), vendored
+ *              in vendor/phonon-tts and driven by phonon-engine.js
+ */
+export const FRAMEWORKS = {
+  pocket: { label: "pocket-tts (ONNX Runtime Web)" },
+  ptts: { label: "ptts-wasm (Rust/WASM, Phonon)" },
+};
+
+/** Pinned commit of the public Apache-2.0 Phonon model (the gated 40m models have to be downloaded locally). */
+const PHONON_31M_SHA = "0a1604157a6c659480e779361a61f809451d0d49";
+const FIVE = ["en", "fr", "de", "es", "pt"];
+
+/**
+ * Phonon checkpoints for the ptts-wasm framework (https://huggingface.co/collections/gradium/phonon).
+ * Files are looked up under models/phonon/<id>/ first (config.json, tokenizer.json, model.q8.gguf,
+ * default-voice.safetensors); public models fall back to Hugging Face. The 40m models are gated
+ * (CC BY-NC 4.0, non-commercial): download them with ./download-phonon.sh.
+ */
+export const PTTS_MODELS = {
+  "phonon-31m-en": { label: "Phonon 31m · English", repo: "gradium/phonon-31m-en", sha: PHONON_31M_SHA, langs: ["en"], license: "Apache-2.0", sizeMB: 65, gated: false },
+  "phonon-40m-en": { label: "Phonon 40m · English", repo: "gradium/phonon-40m-en", langs: ["en"], license: "CC BY-NC 4.0", sizeMB: 75, gated: true },
+  "phonon-40m-fr": { label: "Phonon 40m · French", repo: "gradium/phonon-40m-fr", langs: ["fr"], license: "CC BY-NC 4.0", sizeMB: 75, gated: true },
+  "phonon-40m-de": { label: "Phonon 40m · German", repo: "gradium/phonon-40m-de", langs: ["de"], license: "CC BY-NC 4.0", sizeMB: 75, gated: true },
+  "phonon-40m-es": { label: "Phonon 40m · Spanish", repo: "gradium/phonon-40m-es", langs: ["es"], license: "CC BY-NC 4.0", sizeMB: 75, gated: true },
+  "phonon-40m-pt": { label: "Phonon 40m · Portuguese", repo: "gradium/phonon-40m-pt", langs: ["pt"], license: "CC BY-NC 4.0", sizeMB: 75, gated: true },
+  "phonon-40m-multilingual": { label: "Phonon 40m · multilingual", repo: "gradium/phonon-40m-multilingual", langs: FIVE, license: "CC BY-NC 4.0", sizeMB: 75, gated: true },
+};
+
+/** Speaking pace of Phonon models: the checkpoint's `duration_delta` conditioner (negative = faster). */
+export const PTTS_PACE = { min: -0.5, max: 0.5, step: 0.05, default: 0 };
