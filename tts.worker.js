@@ -144,14 +144,14 @@ async function loadOrt(wantWebGpu) {
 const SOFTWARE_GPU = /swiftshader|llvmpipe|lavapipe|software|basic render/i;
 
 /** Is there a hardware WebGPU adapter? Software adapters (SwiftShader, llvmpipe) only waste the benchmark. */
-async function gpuStatus() {
+async function gpuStatus(allowSoftware = false) {
   try {
     if (!self.navigator?.gpu) return { ok: false, reason: "this browser has no WebGPU", present: false };
     const adapter = await self.navigator.gpu.requestAdapter();
     if (!adapter) return { ok: false, reason: "no WebGPU adapter", present: true };
     const i = adapter.info ?? (await adapter.requestAdapterInfo?.()) ?? {};
     const desc = [i.vendor, i.architecture, i.description].filter(Boolean).join(" ");
-    if (adapter.isFallbackAdapter || SOFTWARE_GPU.test(desc)) return { ok: false, reason: `software adapter (${desc || "fallback"})`, present: true };
+    if (!allowSoftware && (adapter.isFallbackAdapter || SOFTWARE_GPU.test(desc))) return { ok: false, reason: `software adapter (${desc || "fallback"})`, present: true };
     return { ok: true, present: true };
   } catch (err) {
     return { ok: false, reason: String(err?.message ?? err), present: true };
@@ -189,7 +189,7 @@ async function createEngine(provider, modelBytes, assets) {
 
 /* ─────────────────────────────── load a language ─────────────────────────────── */
 
-async function load({ lang, backend }) {
+async function load({ lang, backend, allowSoftwareGpu }) {
   if (!LANGUAGES[lang]) throw new Error(`unknown language ${lang}`);
   if (current && current.lang === lang && current.requested === backend) {
     post({ type: "ready", ...summary(current), reused: true });
@@ -206,7 +206,7 @@ async function load({ lang, backend }) {
   const downloadMs = performance.now() - t0;
 
   post({ type: "status", text: "Loading inference runtime…" });
-  const gpu = backend === "wasm" ? { ok: false, present: false } : await gpuStatus();
+  const gpu = backend === "wasm" ? { ok: false, present: false } : await gpuStatus(allowSoftwareGpu);
   const gpuOk = gpu.ok;
   await loadOrt(gpuOk);
   const threads = threadsForRuntime();

@@ -38,6 +38,8 @@ const state = {
 };
 
 const modelRepo = new URLSearchParams(location.search).get("models") || undefined;
+/** Debug: ?softwaregpu=1 lets software WebGPU adapters take part in the benchmark. */
+const allowSoftwareGpu = new URLSearchParams(location.search).has("softwaregpu");
 
 const fmtMs = (ms) => (ms == null ? "—" : ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 const fmtMB = (bytes) => `${(bytes / 1048576).toFixed(0)} MB`;
@@ -215,7 +217,7 @@ function loadModel() {
   el.modelStatus.textContent = state.cached[modelKey()] ? "Loading model from cache…" : "Downloading model…";
   updateLoadButton();
   updateButtons();
-  target.postMessage({ type: "load", key: modelKey(), lang: el.lang.value, model: el.model.value, backend: el.backend.value, pace: Number(el.pace.value), modelRepo });
+  target.postMessage({ type: "load", key: modelKey(), lang: el.lang.value, model: el.model.value, backend: el.backend.value, pace: Number(el.pace.value), modelRepo, allowSoftwareGpu });
 }
 
 function onWorkerMessage(m) {

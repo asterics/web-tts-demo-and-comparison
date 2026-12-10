@@ -49,7 +49,8 @@ Phonon models are looked up in `models/phonon/<id>/` first; Phonon 31m falls bac
 `HF_TOKEN=... ./download-phonon.sh` (accept the terms on each model page first). The 40m models are **non-commercial**.
 Speaking pace is a load-time condition of the checkpoint, so changing it reloads the model once (about 1 s, no new benchmark).
 
-Note: ptts-wasm's WebGPU engine and both frameworks skip software WebGPU adapters (SwiftShader, llvmpipe), which only slow the benchmark down.
+Both frameworks skip software WebGPU adapters (SwiftShader, llvmpipe) because they only slow the benchmark down; `?softwaregpu=1` lets them take part (debug).
+A WebGPU start that hangs is abandoned after 90 s and the CPU result is used.
 
 ## Parameters
 Starting voice and seed per language (`LANGUAGES` in `config.js`): English alba/0, French javert/0, German alba/0, Spanish lola/0,

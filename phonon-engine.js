@@ -47,14 +47,14 @@ async function fetchBytes(url) {
   return bytes;
 }
 
-async function gpuStatus() {
+async function gpuStatus(allowSoftware = false) {
   try {
     if (!navigator.gpu) return { ok: false, reason: "this browser has no WebGPU", present: false };
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) return { ok: false, reason: "no WebGPU adapter", present: true };
     const info = adapter.info ?? (await adapter.requestAdapterInfo?.()) ?? {};
     const desc = [info.vendor, info.architecture, info.description].filter(Boolean).join(" ");
-    if (adapter.isFallbackAdapter || SOFTWARE_GPU.test(desc)) return { ok: false, reason: `software adapter (${desc || "fallback"})`, desc, present: true };
+    if (!allowSoftware && (adapter.isFallbackAdapter || SOFTWARE_GPU.test(desc))) return { ok: false, reason: `software adapter (${desc || "fallback"})`, desc, present: true };
     return { ok: true, desc: desc || "adapter", present: true };
   } catch (err) {
     return { ok: false, reason: String(err?.message ?? err), present: true };
@@ -190,7 +190,7 @@ export class PhononEngine {
     return ms / frames;
   }
 
-  async load({ key, model, lang, backend, pace = 0 }) {
+  async load({ key, model, lang, backend, pace = 0, allowSoftwareGpu }) {
     this.mod ??= await import("./vendor/phonon-tts/index.js");
     await this.disposeCurrent();
     const t0 = performance.now();
@@ -203,7 +203,7 @@ export class PhononEngine {
     };
 
     this.emit({ type: "status", text: "Loading ptts-wasm runtime…" });
-    const gpu = backend === "wasm" ? { ok: false, present: false, reason: "not requested" } : await gpuStatus();
+    const gpu = backend === "wasm" ? { ok: false, present: false, reason: "not requested" } : await gpuStatus(allowSoftwareGpu);
     const candidates = {}; // device -> {tts, ms} | {error}
     const tryDevice = async (device) => {
       const label = device === "cpu" ? "WASM SIMD" : "WebGPU";
